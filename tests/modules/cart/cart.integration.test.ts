@@ -93,6 +93,9 @@ describe("cart and checkout API", () => {
       .send({ menuItemId: item.id, quantity: 2 });
 
     expect(addResponse.status).toBe(201);
+    expect(addResponse.body.data.cart.vendor).not.toHaveProperty(
+      "notificationEmail",
+    );
     const cartItemId = addResponse.body.data.cart.items[0].id as string;
 
     const invalidQuantityResponse = await request(app)
@@ -330,6 +333,16 @@ describe("cart and checkout API", () => {
     expect(secondResponse.body.data.replayed).toBe(true);
     expect(secondResponse.body.data.order.id).toBe(
       firstResponse.body.data.order.id,
+    );
+
+    const conflictingResponse = await request(app)
+      .post("/api/v1/checkout")
+      .set("Authorization", `Bearer ${token}`)
+      .set("Idempotency-Key", "same-key")
+      .send({ vendorId: vendor.id, deliveryAddress: "99 Different Street" });
+    expect(conflictingResponse.status).toBe(409);
+    expect(conflictingResponse.body.error.code).toBe(
+      "IDEMPOTENCY_KEY_CONFLICT",
     );
     await expect(prisma.order.count()).resolves.toBe(1);
     await expect(prisma.checkoutIdempotency.count()).resolves.toBe(1);

@@ -91,7 +91,12 @@ function serializeCart(cart: CartWithDetails | null) {
     id: cart.id,
     customerId: cart.customerId,
     vendorId: cart.vendorId,
-    vendor: cart.vendor,
+    vendor: {
+      id: cart.vendor.id,
+      name: cart.vendor.name,
+      deliveryFeeKobo: cart.vendor.deliveryFeeKobo,
+      isActive: cart.vendor.isActive,
+    },
     items: cart.items.map((item) => ({
       id: item.id,
       menuItemId: item.menuItemId,
@@ -310,6 +315,22 @@ export function createCartService(input: {
     return existing.order;
   }
 
+function assertIdempotentPayloadMatches(
+  existingOrder: OrderWithDetails,
+  checkoutInput: CheckoutInput,
+): void {
+  if (
+    existingOrder.vendorId !== checkoutInput.vendorId ||
+    existingOrder.deliveryAddress !== checkoutInput.deliveryAddress ||
+    (existingOrder.deliveryNote ?? null) !== (checkoutInput.deliveryNote ?? null)
+  ) {
+    throw conflict(
+      "IDEMPOTENCY_KEY_CONFLICT",
+      "This idempotency key was already used with a different checkout payload",
+    );
+  }
+}
+
   async function checkout(
     customerId: string,
     checkoutInput: CheckoutInput,
@@ -321,6 +342,7 @@ export function createCartService(input: {
       idempotencyKey,
     );
     if (existingOrder) {
+      assertIdempotentPayloadMatches(existingOrder, checkoutInput);
       return { order: serializeOrder(existingOrder), replayed: true };
     }
 
@@ -480,6 +502,7 @@ export function createCartService(input: {
           idempotencyKey,
         );
         if (concurrentOrder) {
+          assertIdempotentPayloadMatches(concurrentOrder, checkoutInput);
           return { order: serializeOrder(concurrentOrder), replayed: true };
         }
       }
