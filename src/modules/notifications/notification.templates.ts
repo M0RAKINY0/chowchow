@@ -1,3 +1,5 @@
+import { formatNairaFromKobo } from "../../domain/money.js";
+
 export type NotificationInput = {
   type: string;
   recipientEmail: string;
@@ -92,7 +94,7 @@ export function renderNotification(
     ? summary.items
         .map(
           (item) =>
-            `- ${item.quantity} x ${item.name} at ${item.unitPriceKobo} kobo = ${item.lineTotalKobo} kobo`,
+            `- ${item.quantity} x ${item.name} at ${formatNairaFromKobo(item.unitPriceKobo)} = ${formatNairaFromKobo(item.lineTotalKobo)}`,
         )
         .join("\n")
     : "- No items listed";
@@ -100,10 +102,11 @@ export function renderNotification(
     ? summary.items
         .map(
           (item) =>
-            `<li>${escapeHtml(String(item.quantity))} x ${escapeHtml(item.name)} at ${escapeHtml(String(item.unitPriceKobo))} kobo = ${escapeHtml(String(item.lineTotalKobo))} kobo</li>`,
+            `<li>${escapeHtml(String(item.quantity))} x ${escapeHtml(item.name)} at ${escapeHtml(formatNairaFromKobo(item.unitPriceKobo))} = ${escapeHtml(formatNairaFromKobo(item.lineTotalKobo))}</li>`,
         )
         .join("")
     : "<li>No items listed</li>";
+  const formattedTotal = formatNairaFromKobo(summary.totalKobo);
 
   if (input.type === "ORDER_CREATED") {
     return {
@@ -115,14 +118,14 @@ export function renderNotification(
         itemText,
         "",
         `Delivery address: ${summary.deliveryAddress}`,
-        `Total: ${summary.totalKobo} kobo`,
+        `Total: ${formattedTotal}`,
       ].join("\n"),
       html: [
         `<h1>New order ${escapeHtml(summary.orderNumber)}</h1>`,
         `<p>A new order has been placed for ${escapeHtml(summary.vendorName)}.</p>`,
         `<ul>${itemHtml}</ul>`,
         `<p>Delivery address: ${escapeHtml(summary.deliveryAddress)}</p>`,
-        `<p>Total: ${escapeHtml(String(summary.totalKobo))} kobo</p>`,
+        `<p>Total: ${escapeHtml(formattedTotal)}</p>`,
       ].join(""),
     };
   }

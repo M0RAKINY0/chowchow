@@ -224,7 +224,12 @@ export function createNotificationWorker(options: NotificationWorkerOptions) {
     const pollIntervalMs = startOptions.pollIntervalMs ?? 1_000;
 
     while (!startOptions.signal?.aborted) {
-      await processBatch();
+      try {
+        await processBatch();
+      } catch {
+        // processBatch records health.lastRunError and reports to Sentry;
+        // continue polling so transient database outages do not terminate the worker.
+      }
       await waitForNextPoll(pollIntervalMs, startOptions.signal);
     }
   }

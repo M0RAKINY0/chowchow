@@ -88,7 +88,9 @@ describe("notification templates and email adapters", () => {
     });
     expect(created.subject).toContain("CHW-001");
     expect(created.text).toContain("Jollof Rice");
-    expect(created.html).toContain("250000");
+    expect(created.text).toContain("₦2,500.00");
+    expect(created.html).toContain("₦2,500.00");
+    expect(created.text).not.toContain("kobo");
 
     const status = renderNotification({
       type: "ORDER_STATUS_CHANGED",
@@ -264,5 +266,33 @@ describe("notification outbox worker", () => {
     expect(
       records.find((record) => record.dedupeKey === "concurrent-2")?.status,
     ).toBe("PENDING");
+  });
+
+  it("keeps polling after a transient database error during claim", async () => {
+    const controller = new AbortController();
+    const captureError = vi.fn();
+    let calls = 0;
+    const flakyPrisma = {
+      $transaction: vi.fn(async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new Error("transient db disconnect");
+        }
+        controller.abort();
+        return [];
+      }),
+    };
+
+    const worker = createNotificationWorker({
+      prisma: flakyPrisma as unknown as typeof prisma,
+      emailSender: fakeSender(vi.fn()),
+      captureError,
+    });
+
+    await worker.start({ pollIntervalMs: 5, signal: controller.signal });
+
+    expect(calls).toBe(2);
+    expect(captureError).toHaveBeenCalledTimes(1);
+    expect(worker.getHealth().lastRunError).toBeNull();
   });
 });
