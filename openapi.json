@@ -50,12 +50,11 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": { "$ref": "#/components/schemas/AuthResponse" }
-                    }
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/AuthResponse" }
                   }
                 }
               }
@@ -83,12 +82,11 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": { "$ref": "#/components/schemas/AuthResponse" }
-                    }
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/AuthResponse" }
                   }
                 }
               }
@@ -115,12 +113,11 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": { "$ref": "#/components/schemas/AuthResponse" }
-                    }
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/AuthResponse" }
                   }
                 }
               }
@@ -158,11 +155,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["user"],
+                      "properties": {
                         "user": { "$ref": "#/components/schemas/User" }
                       }
                     }
@@ -189,12 +189,18 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
-                        "items": [{ "$ref": "#/components/schemas/Vendor" }],
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["items", "pagination"],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/Vendor" }
+                        },
                         "pagination": {
                           "$ref": "#/components/schemas/Pagination"
                         }
@@ -225,11 +231,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["vendor"],
+                      "properties": {
                         "vendor": { "$ref": "#/components/schemas/Vendor" }
                       }
                     }
@@ -252,11 +261,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["vendor"],
+                      "properties": {
                         "vendor": { "$ref": "#/components/schemas/Vendor" }
                       }
                     }
@@ -286,11 +298,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["vendor"],
+                      "properties": {
                         "vendor": { "$ref": "#/components/schemas/Vendor" }
                       }
                     }
@@ -313,15 +328,29 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "vendor",
+                        "categories",
+                        "uncategorizedItems"
+                      ],
+                      "properties": {
                         "vendor": { "$ref": "#/components/schemas/Vendor" },
-                        "categories": [
-                          { "$ref": "#/components/schemas/MenuCategory" }
-                        ]
+                        "categories": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/MenuCategory"
+                          }
+                        },
+                        "uncategorizedItems": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/MenuItem" }
+                        }
                       }
                     }
                   }
@@ -346,18 +375,24 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["source", "items"],
+                      "properties": {
                         "source": {
                           "type": "string",
                           "enum": ["cache", "database"]
                         },
-                        "items": [
-                          { "$ref": "#/components/schemas/PopularFoodItem" }
-                        ]
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/PopularFoodItem"
+                          }
+                        }
                       }
                     }
                   }
@@ -389,11 +424,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["category"],
+                      "properties": {
                         "category": {
                           "$ref": "#/components/schemas/MenuCategory"
                         }
@@ -431,11 +469,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["category"],
+                      "properties": {
                         "category": {
                           "$ref": "#/components/schemas/MenuCategory"
                         }
@@ -470,11 +511,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["menuItem"],
+                      "properties": {
                         "menuItem": { "$ref": "#/components/schemas/MenuItem" }
                       }
                     }
@@ -510,11 +554,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["menuItem"],
+                      "properties": {
                         "menuItem": { "$ref": "#/components/schemas/MenuItem" }
                       }
                     }
@@ -538,11 +585,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["cart"],
+                      "properties": {
                         "cart": { "$ref": "#/components/schemas/Cart" }
                       }
                     }
@@ -574,11 +624,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["cart"],
+                      "properties": {
                         "cart": { "$ref": "#/components/schemas/Cart" }
                       }
                     }
@@ -613,11 +666,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["cart"],
+                      "properties": {
                         "cart": { "$ref": "#/components/schemas/Cart" }
                       }
                     }
@@ -655,14 +711,11 @@
             "description": "Idempotent replay",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
-                        "$ref": "#/components/schemas/CheckoutResponse"
-                      }
-                    }
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/CheckoutResponse" }
                   }
                 }
               }
@@ -672,14 +725,11 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
-                        "$ref": "#/components/schemas/CheckoutResponse"
-                      }
-                    }
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/CheckoutResponse" }
                   }
                 }
               }
@@ -706,12 +756,18 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
-                        "items": [{ "$ref": "#/components/schemas/Order" }],
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["items", "pagination"],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/Order" }
+                        },
                         "pagination": {
                           "$ref": "#/components/schemas/Pagination"
                         }
@@ -736,11 +792,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["order"],
+                      "properties": {
                         "order": { "$ref": "#/components/schemas/Order" }
                       }
                     }
@@ -775,11 +834,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["order"],
+                      "properties": {
                         "order": { "$ref": "#/components/schemas/Order" }
                       }
                     }
@@ -811,11 +873,14 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["order"],
+                      "properties": {
                         "order": { "$ref": "#/components/schemas/Order" }
                       }
                     }
@@ -845,12 +910,18 @@
             "description": "Success",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DataResponse" },
-                "examples": {
-                  "response": {
-                    "value": {
-                      "data": {
-                        "items": [{ "$ref": "#/components/schemas/Order" }],
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["items", "pagination"],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/Order" }
+                        },
                         "pagination": {
                           "$ref": "#/components/schemas/Pagination"
                         }
