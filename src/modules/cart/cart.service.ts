@@ -315,21 +315,22 @@ export function createCartService(input: {
     return existing.order;
   }
 
-function assertIdempotentPayloadMatches(
-  existingOrder: OrderWithDetails,
-  checkoutInput: CheckoutInput,
-): void {
-  if (
-    existingOrder.vendorId !== checkoutInput.vendorId ||
-    existingOrder.deliveryAddress !== checkoutInput.deliveryAddress ||
-    (existingOrder.deliveryNote ?? null) !== (checkoutInput.deliveryNote ?? null)
-  ) {
-    throw conflict(
-      "IDEMPOTENCY_KEY_CONFLICT",
-      "This idempotency key was already used with a different checkout payload",
-    );
+  function assertIdempotentPayloadMatches(
+    existingOrder: OrderWithDetails,
+    checkoutInput: CheckoutInput,
+  ): void {
+    if (
+      existingOrder.vendorId !== checkoutInput.vendorId ||
+      existingOrder.deliveryAddress !== checkoutInput.deliveryAddress ||
+      (existingOrder.deliveryNote ?? null) !==
+        (checkoutInput.deliveryNote ?? null)
+    ) {
+      throw conflict(
+        "IDEMPOTENCY_KEY_CONFLICT",
+        "This idempotency key was already used with a different checkout payload",
+      );
+    }
   }
-}
 
   async function checkout(
     customerId: string,

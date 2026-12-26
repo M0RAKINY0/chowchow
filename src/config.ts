@@ -6,7 +6,9 @@ const emptyStringToUndefined = (value: unknown) =>
 
 const environmentSchema = z
   .object({
-    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
     PORT: z.coerce.number().int().min(1).max(65_535).default(4_000),
     DATABASE_URL: z.string().min(1),
     REDIS_URL: z.string().url(),
@@ -22,7 +24,9 @@ const environmentSchema = z
       z.string().url().optional(),
     ),
     CORS_ORIGIN: z.string().default("http://localhost:3000"),
-    LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
   })
   .superRefine((value, context) => {
     if (value.EMAIL_PROVIDER === "resend" && !value.RESEND_API_KEY) {
@@ -55,12 +59,16 @@ export class ConfigError extends Error {
   }
 }
 
-export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppConfig {
+export function loadConfig(
+  environment: NodeJS.ProcessEnv = process.env,
+): AppConfig {
   const result = environmentSchema.safeParse(environment);
 
   if (!result.success) {
     const message = result.error.issues
-      .map((issue) => `${issue.path.join(".") || "environment"}: ${issue.message}`)
+      .map(
+        (issue) => `${issue.path.join(".") || "environment"}: ${issue.message}`,
+      )
       .join("; ");
     throw new ConfigError(`Invalid runtime configuration: ${message}`);
   }

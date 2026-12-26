@@ -49,7 +49,10 @@ export function calculateOrderTotals(input: {
     }
 
     subtotalKobo += item.unitPriceKobo * item.quantity;
-    if (!Number.isSafeInteger(subtotalKobo) || subtotalKobo > MAX_POSTGRES_INT) {
+    if (
+      !Number.isSafeInteger(subtotalKobo) ||
+      subtotalKobo > MAX_POSTGRES_INT
+    ) {
       throw new Error("Order total exceeds the supported amount");
     }
   }

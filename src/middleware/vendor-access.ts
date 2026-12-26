@@ -1,11 +1,10 @@
 import type { PrismaClient } from "@prisma/client";
 import type { RequestHandler } from "express";
 import { AppError } from "../errors.js";
-import { asyncHandler } from "./async-handler.js";
 import { vendorIdSchema } from "../../schemas/vendor.schemas.js";
 
 export function requireVendorAccess(prisma: PrismaClient): RequestHandler {
-  return asyncHandler(async (request, _response, next) => {
+  return async (request, _response, next) => {
     const result = vendorIdSchema.safeParse(request.params.vendorId);
     if (!result.success) {
       throw new AppError(
@@ -43,5 +42,5 @@ export function requireVendorAccess(prisma: PrismaClient): RequestHandler {
     }
 
     next();
-  });
+  };
 }

@@ -152,18 +152,11 @@ The seed creates these accounts: `customer@chowchow.local`, `vendor.one@chowchow
 ## Verification commands
 
 ```powershell
-npm test
+npm run lint
+npm run format
 npm run build
 npm run docs:export
-npx prettier --check `
-  README.md package.json src/docs/export.ts openapi.json `
-  tsconfig.json vitest.config.mjs `
-  schemas/*.ts tests/**/*.ts `
-  src/middleware/vendor-access.ts `
-  src/modules/auth/auth.routes.ts src/modules/auth/auth.service.ts `
-  src/modules/cart/cart.routes.ts src/modules/cart/cart.service.ts `
-  src/modules/orders/order.routes.ts src/modules/orders/order.service.ts `
-  src/modules/vendors/vendor.routes.ts src/modules/vendors/vendor.service.ts
+npm test
 ```
 
 Run `npm run db:migrate:deploy` and `npm run db:seed` against a configured local database before a demo. Tests use the separate `food_ordering_test` database configured by `tests/test-setup.ts`.

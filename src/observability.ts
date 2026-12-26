@@ -25,7 +25,10 @@ export function initializeSentry(config: AppConfig): void {
   sentryInitialized = true;
 }
 
-export function captureException(error: unknown, context?: Record<string, unknown>): void {
+export function captureException(
+  error: unknown,
+  context?: Record<string, unknown>,
+): void {
   Sentry.withScope((scope) => {
     if (context) {
       scope.setContext("request", context);

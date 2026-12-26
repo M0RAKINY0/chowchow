@@ -7,6 +7,8 @@ const uuid = z.string().uuid();
 const email = z.string().trim().toLowerCase().email().max(320);
 
 export const vendorIdSchema = uuid;
+export const categoryIdSchema = uuid;
+export const menuItemIdSchema = uuid;
 
 export const vendorListQuerySchema = z.object({
   search: z.preprocess(
