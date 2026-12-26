@@ -15,6 +15,8 @@ export type PopularFoodCache = {
   get(vendorId: string): Promise<PopularFoodItem[] | null>;
   set(vendorId: string, items: PopularFoodItem[]): Promise<void>;
   invalidate(vendorId: string): Promise<void>;
+  ping?: () => Promise<boolean>;
+  close?: () => Promise<void>;
 };
 
 type RedisClientLike = {
@@ -24,6 +26,7 @@ type RedisClientLike = {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, options: { EX: number }): Promise<unknown>;
   del(key: string): Promise<number>;
+  ping?: () => Promise<string>;
   quit?: () => Promise<unknown>;
 };
 
@@ -63,6 +66,12 @@ export function createMemoryPopularFoodCache(
     async invalidate(vendorId) {
       values.delete(vendorId);
     },
+    async ping() {
+      return true;
+    },
+    async close() {
+      values.clear();
+    },
   };
 }
 
@@ -80,11 +89,14 @@ export function createRedisPopularFoodCache(options: {
       url: options.redisUrl,
       socket: {
         connectTimeout: 1_000,
-        reconnectStrategy: () => false,
+        reconnectStrategy: (retries) => Math.min(retries * 200, 3_000),
       },
     });
     redisClient.on("error", (error) => {
       logger.warn({ err: error }, "Redis popular food cache client error");
+    });
+    redisClient.on("end", () => {
+      connectPromise = null;
     });
     client = redisClient as unknown as RedisClientLike;
   }
@@ -99,7 +111,9 @@ export function createRedisPopularFoodCache(options: {
     }
     if (!connectPromise) {
       connectPromise = client.connect().then(
-        () => undefined,
+        () => {
+          connectPromise = null;
+        },
         (error: unknown) => {
           connectPromise = null;
           throw error;
@@ -133,6 +147,23 @@ export function createRedisPopularFoodCache(options: {
     async invalidate(vendorId) {
       await ensureConnected();
       await client.del(popularFoodCacheKey(vendorId));
+    },
+    async ping() {
+      try {
+        await ensureConnected();
+        if (client.ping) {
+          return (await client.ping()) === "PONG";
+        }
+        return client.isReady;
+      } catch {
+        return false;
+      }
+    },
+    async close() {
+      connectPromise = null;
+      if (client.isOpen && client.quit) {
+        await client.quit();
+      }
     },
   };
 }
