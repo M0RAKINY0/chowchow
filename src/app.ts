@@ -5,9 +5,8 @@ import { pinoHttp } from "pino-http";
 import swaggerUi from "swagger-ui-express";
 import { loadConfig, type AppConfig } from "./config.js";
 import { prisma } from "./db.js";
-import { AppError } from "./errors.js";
-import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { createAuthenticate } from "./middleware/auth.js";
+import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { logger } from "./logger.js";
 import { initializeSentry } from "./observability.js";
@@ -35,6 +34,9 @@ export function createApp(config: AppConfig = loadConfig()): Express {
 
   const app = express();
   app.disable("x-powered-by");
+  if (config.nodeEnv === "production") {
+    app.set("trust proxy", 1);
+  }
   app.use(requestIdMiddleware);
   app.use(pinoHttp({ logger }));
   app.use(helmet());
@@ -82,16 +84,35 @@ export function createApp(config: AppConfig = loadConfig()): Express {
     response.status(200).json({ status: "ok" });
   });
 
-  app.get("/health/ready", (_request, response) => {
-    response.status(200).json({ status: "ok" });
+  app.get("/health/ready", async (_request, response) => {
+    let databaseOk = false;
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      databaseOk = true;
+    } catch (error) {
+      logger.warn({ err: error }, "Readiness check failed for database");
+    }
+
+    const redisOk = popularFoodCache.ping
+      ? await popularFoodCache.ping()
+      : true;
+    const healthy = databaseOk && redisOk;
+
+    response.status(healthy ? 200 : 503).json({
+      status: healthy ? "ok" : "degraded",
+      checks: {
+        database: databaseOk ? "ok" : "error",
+        redis: redisOk ? "ok" : "error",
+      },
+    });
   });
+
+  app.locals.close = async () => {
+    await popularFoodCache.close?.();
+  };
 
   app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
-}
-
-export function createNotFoundError(): AppError {
-  return new AppError(404, "NOT_FOUND", "Route not found");
 }

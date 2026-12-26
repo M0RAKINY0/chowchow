@@ -92,6 +92,7 @@ export function createAuthRouter(
 
   router.post(
     "/logout",
+    authRateLimiter,
     asyncHandler(async (request, response) => {
       const input = parseBody(refreshSchema.safeParse(request.body));
       await authService.logout(input, requestMetadata(request));
