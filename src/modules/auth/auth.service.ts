@@ -170,24 +170,22 @@ export function createAuthService(input: {
     metadata: RequestMetadata,
   ): Promise<AuthResult> {
     const tokenHash = hashRefreshToken(refreshInput.refreshToken);
-    const storedToken = await input.prisma.refreshToken.findUnique({
-      where: { tokenHash },
-      include: { user: true },
-    });
+    const currentTime = now();
 
-    if (!storedToken) {
-      throw new AppError(
-        401,
-        "AUTH_INVALID_REFRESH_TOKEN",
-        "Refresh token is invalid",
-      );
-    }
+    const outcome = await input.prisma.$transaction(async (transaction) => {
+      const storedToken = await transaction.refreshToken.findUnique({
+        where: { tokenHash },
+        include: { user: true },
+      });
 
-    return input.prisma.$transaction(async (transaction) => {
+      if (!storedToken) {
+        return { status: "invalid" as const };
+      }
+
       if (storedToken.revokedAt) {
         await transaction.refreshToken.updateMany({
           where: { userId: storedToken.userId, revokedAt: null },
-          data: { revokedAt: now() },
+          data: { revokedAt: currentTime },
         });
         await writeAuditEvent(transaction, {
           actorUserId: storedToken.userId,
@@ -197,29 +195,38 @@ export function createAuthService(input: {
           metadata: {},
           ...metadata,
         });
-        throw new AppError(
-          401,
-          "AUTH_REFRESH_REUSED",
-          "Refresh token reuse was detected",
-        );
+        return { status: "reused" as const };
       }
 
-      if (storedToken.expiresAt <= now() || !storedToken.user.isActive) {
-        await transaction.refreshToken.update({
-          where: { id: storedToken.id },
-          data: { revokedAt: now() },
+      if (storedToken.expiresAt <= currentTime || !storedToken.user.isActive) {
+        await transaction.refreshToken.updateMany({
+          where: { id: storedToken.id, revokedAt: null },
+          data: { revokedAt: currentTime },
         });
-        throw new AppError(
-          401,
-          "AUTH_INVALID_REFRESH_TOKEN",
-          "Refresh token is expired or inactive",
-        );
+        return { status: "expired" as const };
       }
 
-      await transaction.refreshToken.update({
-        where: { id: storedToken.id },
-        data: { revokedAt: now() },
+      const claimed = await transaction.refreshToken.updateMany({
+        where: { id: storedToken.id, revokedAt: null },
+        data: { revokedAt: currentTime },
       });
+
+      if (claimed.count !== 1) {
+        await transaction.refreshToken.updateMany({
+          where: { userId: storedToken.userId, revokedAt: null },
+          data: { revokedAt: currentTime },
+        });
+        await writeAuditEvent(transaction, {
+          actorUserId: storedToken.userId,
+          action: "AUTH_REFRESH_REUSE_DETECTED",
+          entityType: "RefreshToken",
+          entityId: storedToken.id,
+          metadata: {},
+          ...metadata,
+        });
+        return { status: "reused" as const };
+      }
+
       const tokens = await issueTokenPair(
         transaction,
         storedToken.user,
@@ -233,8 +240,37 @@ export function createAuthService(input: {
         metadata: {},
         ...metadata,
       });
-      return { user: toPublicUser(storedToken.user), tokens };
+      return {
+        status: "ok" as const,
+        result: { user: toPublicUser(storedToken.user), tokens },
+      };
     });
+
+    if (outcome.status === "invalid") {
+      throw new AppError(
+        401,
+        "AUTH_INVALID_REFRESH_TOKEN",
+        "Refresh token is invalid",
+      );
+    }
+
+    if (outcome.status === "reused") {
+      throw new AppError(
+        401,
+        "AUTH_REFRESH_REUSED",
+        "Refresh token reuse was detected",
+      );
+    }
+
+    if (outcome.status === "expired") {
+      throw new AppError(
+        401,
+        "AUTH_INVALID_REFRESH_TOKEN",
+        "Refresh token is expired or inactive",
+      );
+    }
+
+    return outcome.result;
   }
 
   async function logout(
