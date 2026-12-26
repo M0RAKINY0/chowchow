@@ -32,7 +32,7 @@ The local development database in this workspace is `food_ordering_dev` with the
    npm install
    ```
 
-2. Copy `.env.example` to `.env` and set `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `SEED_PASSWORD`. For the local database used by this project:
+2. Copy `.env.example` to `.env` and set `DATABASE_URL`, `JWT_ACCESS_SECRET`, and `SEED_PASSWORD`. For the local database used by this project:
 
    ```text
    DATABASE_URL=postgresql://postgres:<password>@localhost:5432/food_ordering_dev?schema=public

@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { AppError } from "../../errors.js";
 import { authenticate } from "../../middleware/auth.js";
@@ -51,7 +51,10 @@ function responseData(result: Awaited<ReturnType<AuthService["register"]>>) {
   };
 }
 
-export function createAuthRouter(authService: AuthService): Router {
+export function createAuthRouter(
+  authService: AuthService,
+  authenticateMiddleware: RequestHandler = authenticate,
+): Router {
   const router = Router();
 
   router.post(
@@ -98,7 +101,7 @@ export function createAuthRouter(authService: AuthService): Router {
 
   router.get(
     "/me",
-    authenticate,
+    authenticateMiddleware,
     asyncHandler(async (request, response) => {
       const user = await authService.getCurrentUser(request.auth!.id);
       response.status(200).json({ data: { user } });

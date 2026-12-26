@@ -7,6 +7,7 @@ import { loadConfig, type AppConfig } from "./config.js";
 import { prisma } from "./db.js";
 import { AppError } from "./errors.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
+import { createAuthenticate } from "./middleware/auth.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { logger } from "./logger.js";
 import { initializeSentry } from "./observability.js";
@@ -49,6 +50,7 @@ export function createApp(config: AppConfig = loadConfig()): Express {
   });
   app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
 
+  const authenticate = createAuthenticate(config.jwtAccessSecret);
   const popularFoodCache = createPopularFoodCache(config);
   const popularFoodService = createPopularFoodService({
     prisma,
@@ -57,18 +59,24 @@ export function createApp(config: AppConfig = loadConfig()): Express {
   app.use("/api/v1/vendors", createPopularFoodRouter(popularFoodService));
   app.use(
     "/api/v1/auth",
-    createAuthRouter(createAuthService({ prisma, config })),
+    createAuthRouter(createAuthService({ prisma, config }), authenticate),
   );
   app.use(
     "/api/v1/vendors",
-    createVendorRouter(createVendorService({ prisma, popularFoodCache })),
+    createVendorRouter(
+      createVendorService({ prisma, popularFoodCache }),
+      authenticate,
+    ),
   );
   const cartService = createCartService({ prisma, popularFoodCache });
-  app.use("/api/v1/carts", createCartRouter(cartService));
-  app.use("/api/v1/checkout", createCheckoutRouter(cartService));
+  app.use("/api/v1/carts", createCartRouter(cartService, authenticate));
+  app.use("/api/v1/checkout", createCheckoutRouter(cartService, authenticate));
   const orderService = createOrderService({ prisma, popularFoodCache });
-  app.use("/api/v1/orders", createOrderRouter(orderService));
-  app.use("/api/v1/vendors", createVendorOrderRouter(orderService));
+  app.use("/api/v1/orders", createOrderRouter(orderService, authenticate));
+  app.use(
+    "/api/v1/vendors",
+    createVendorOrderRouter(orderService, authenticate),
+  );
 
   app.get("/health/live", (_request, response) => {
     response.status(200).json({ status: "ok" });

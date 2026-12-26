@@ -1,4 +1,4 @@
-import type { Request } from "express";
+import type { Request, RequestHandler } from "express";
 import { Router } from "express";
 import { prisma } from "../../db.js";
 import { AppError } from "../../errors.js";
@@ -41,10 +41,13 @@ function requestMetadata(request: Request): RequestMetadata {
   };
 }
 
-export function createOrderRouter(orderService: OrderService): Router {
+export function createOrderRouter(
+  orderService: OrderService,
+  authenticateMiddleware: RequestHandler = authenticate,
+): Router {
   const router = Router();
   const orderAccess = [
-    authenticate,
+    authenticateMiddleware,
     requireRoles("CUSTOMER", "VENDOR", "ADMIN"),
   ];
 
@@ -88,7 +91,7 @@ export function createOrderRouter(orderService: OrderService): Router {
 
   router.post(
     "/:orderId/cancel",
-    authenticate,
+    authenticateMiddleware,
     requireRoles("CUSTOMER", "ADMIN", "VENDOR"),
     asyncHandler(async (request, response) => {
       const cancellation = parse(cancelOrderSchema.safeParse(request.body));
@@ -105,11 +108,14 @@ export function createOrderRouter(orderService: OrderService): Router {
   return router;
 }
 
-export function createVendorOrderRouter(orderService: OrderService): Router {
+export function createVendorOrderRouter(
+  orderService: OrderService,
+  authenticateMiddleware: RequestHandler = authenticate,
+): Router {
   const router = Router();
   router.get(
     "/:vendorId/orders",
-    authenticate,
+    authenticateMiddleware,
     requireRoles("VENDOR", "ADMIN"),
     requireVendorAccess(prisma),
     asyncHandler(async (request, response) => {

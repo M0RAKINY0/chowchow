@@ -1,4 +1,4 @@
-import type { Request } from "express";
+import type { Request, RequestHandler } from "express";
 import { Router } from "express";
 import { AppError } from "../../errors.js";
 import { authenticate, requireRoles } from "../../middleware/auth.js";
@@ -45,9 +45,12 @@ function idempotencyKey(request: Request): string {
   return parse(idempotencyKeySchema.safeParse(request.get("Idempotency-Key")));
 }
 
-export function createCartRouter(cartService: CartService): Router {
+export function createCartRouter(
+  cartService: CartService,
+  authenticateMiddleware: RequestHandler = authenticate,
+): Router {
   const router = Router();
-  const customerAccess = [authenticate, requireRoles("CUSTOMER")];
+  const customerAccess = [authenticateMiddleware, requireRoles("CUSTOMER")];
 
   router.get(
     "/:vendorId",
@@ -104,11 +107,14 @@ export function createCartRouter(cartService: CartService): Router {
   return router;
 }
 
-export function createCheckoutRouter(cartService: CartService): Router {
+export function createCheckoutRouter(
+  cartService: CartService,
+  authenticateMiddleware: RequestHandler = authenticate,
+): Router {
   const router = Router();
   router.post(
     "/",
-    authenticate,
+    authenticateMiddleware,
     requireRoles("CUSTOMER"),
     asyncHandler(async (request, response) => {
       const result = await cartService.checkout(

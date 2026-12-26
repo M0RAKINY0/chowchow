@@ -3,19 +3,32 @@ import { AppError } from "../errors.js";
 import { asyncHandler } from "./async-handler.js";
 import { verifyAccessToken } from "../modules/auth/tokens.js";
 
-export const authenticate: RequestHandler = asyncHandler(async (request, _response, next) => {
-  const authorization = request.header("authorization");
-  if (!authorization?.startsWith("Bearer ")) {
-    throw new AppError(401, "AUTH_UNAUTHORIZED", "Authentication is required");
-  }
+export function createAuthenticate(jwtAccessSecret: string): RequestHandler {
+  return asyncHandler(async (request, _response, next) => {
+    const authorization = request.header("authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      throw new AppError(401, "AUTH_UNAUTHORIZED", "Authentication is required");
+    }
 
-  try {
-    const claims = await verifyAccessToken(authorization.slice("Bearer ".length).trim(), process.env.JWT_ACCESS_SECRET!);
-    request.auth = { id: claims.sub, role: claims.role };
-    next();
-  } catch {
+    try {
+      const claims = await verifyAccessToken(
+        authorization.slice("Bearer ".length).trim(),
+        jwtAccessSecret,
+      );
+      request.auth = { id: claims.sub, role: claims.role };
+      next();
+    } catch {
+      throw new AppError(401, "AUTH_UNAUTHORIZED", "Authentication is required");
+    }
+  });
+}
+
+export const authenticate: RequestHandler = asyncHandler(async (request, response, next) => {
+  const secret = process.env.JWT_ACCESS_SECRET;
+  if (!secret) {
     throw new AppError(401, "AUTH_UNAUTHORIZED", "Authentication is required");
   }
+  await createAuthenticate(secret)(request, response, next);
 });
 
 export function requireRoles(...roles: Array<"CUSTOMER" | "VENDOR" | "ADMIN">): RequestHandler {

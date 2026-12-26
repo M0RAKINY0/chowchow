@@ -1,4 +1,4 @@
-import type { Request } from "express";
+import type { Request, RequestHandler } from "express";
 import { Router } from "express";
 import { AppError } from "../../errors.js";
 import { authenticate, requireRoles } from "../../middleware/auth.js";
@@ -45,10 +45,13 @@ function requestMetadata(request: Request): RequestMetadata {
   };
 }
 
-export function createVendorRouter(vendorService: VendorService): Router {
+export function createVendorRouter(
+  vendorService: VendorService,
+  authenticateMiddleware: RequestHandler = authenticate,
+): Router {
   const router = Router();
   const vendorManagement = [
-    authenticate,
+    authenticateMiddleware,
     requireRoles("ADMIN", "VENDOR"),
     requireVendorAccess(prisma),
   ];
@@ -64,7 +67,7 @@ export function createVendorRouter(vendorService: VendorService): Router {
 
   router.post(
     "/",
-    authenticate,
+    authenticateMiddleware,
     requireRoles("ADMIN"),
     asyncHandler(async (request, response) => {
       const input = parse(createVendorSchema.safeParse(request.body));
@@ -95,7 +98,7 @@ export function createVendorRouter(vendorService: VendorService): Router {
 
   router.patch(
     "/:vendorId",
-    authenticate,
+    authenticateMiddleware,
     requireRoles("ADMIN"),
     asyncHandler(async (request, response) => {
       const input = parse(updateVendorSchema.safeParse(request.body));
