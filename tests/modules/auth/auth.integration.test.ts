@@ -80,13 +80,26 @@ describe("authentication API", () => {
       .post("/api/v1/auth/refresh")
       .send({ refreshToken: firstRefreshToken });
     expect(refreshResponse.status).toBe(200);
-    expect(refreshResponse.body.data.refreshToken).not.toBe(firstRefreshToken);
+    const secondRefreshToken = refreshResponse.body.data.refreshToken as string;
+    expect(secondRefreshToken).not.toBe(firstRefreshToken);
 
     const reuseResponse = await request(app)
       .post("/api/v1/auth/refresh")
       .send({ refreshToken: firstRefreshToken });
     expect(reuseResponse.status).toBe(401);
     expect(reuseResponse.body.error.code).toBe("AUTH_REFRESH_REUSED");
+
+    const siblingAfterReuse = await request(app)
+      .post("/api/v1/auth/refresh")
+      .send({ refreshToken: secondRefreshToken });
+    expect(siblingAfterReuse.status).toBe(401);
+    expect(siblingAfterReuse.body.error.code).toBe("AUTH_REFRESH_REUSED");
+
+    await expect(
+      prisma.auditLog.findFirst({
+        where: { action: "AUTH_REFRESH_REUSE_DETECTED" },
+      }),
+    ).resolves.not.toBeNull();
   });
 
   it("protects the current-user endpoint and revokes a refresh token on logout", async () => {

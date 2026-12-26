@@ -222,6 +222,14 @@ describe("vendor and menu API", () => {
       process.env.JWT_ACCESS_SECRET!,
     );
 
+    const initialMenuResponse = await request(app).get(
+      `/api/v1/vendors/${vendor.id}/menu`,
+    );
+    expect(initialMenuResponse.status).toBe(200);
+    expect(initialMenuResponse.body.data.uncategorizedItems).toEqual([
+      expect.objectContaining({ name: "Temporarily Unavailable" }),
+    ]);
+
     const response = await request(app)
       .patch(`/api/v1/vendors/${vendor.id}/menu-items/${menuItem.id}`)
       .set("Authorization", `Bearer ${token}`)
@@ -233,8 +241,18 @@ describe("vendor and menu API", () => {
     );
     expect(menuResponse.status).toBe(200);
     expect(menuResponse.body.data.categories).toEqual([]);
+    expect(menuResponse.body.data.uncategorizedItems).toEqual([]);
     await expect(
       prisma.auditLog.findFirst({ where: { action: "MENU_ITEM_UPDATED" } }),
     ).resolves.not.toBeNull();
+
+    const missingItemResponse = await request(app)
+      .patch(
+        `/api/v1/vendors/${vendor.id}/menu-items/00000000-0000-0000-0000-000000000001`,
+      )
+      .set("Authorization", `Bearer ${token}`)
+      .send({ isAvailable: true });
+    expect(missingItemResponse.status).toBe(404);
+    expect(missingItemResponse.body.error.code).toBe("MENU_ITEM_NOT_FOUND");
   });
 });

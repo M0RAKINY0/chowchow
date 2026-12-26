@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calculateOrderTotals } from "../../src/domain/money.js";
+import {
+  calculateOrderTotals,
+  formatNairaFromKobo,
+} from "../../src/domain/money.js";
 
 describe("calculateOrderTotals", () => {
   it("calculates integer-kobo subtotal, delivery fee, and total", () => {
@@ -25,5 +28,19 @@ describe("calculateOrderTotals", () => {
         deliveryFeeKobo: 100_000,
       }),
     ).toThrowError("Menu item prices must be positive");
+  });
+
+  it("rejects totals exceeding 32-bit Postgres integer bounds", () => {
+    expect(() =>
+      calculateOrderTotals({
+        items: [{ unitPriceKobo: 1_500_000_000, quantity: 2 }],
+        deliveryFeeKobo: 0,
+      }),
+    ).toThrowError("Order total exceeds the supported amount");
+  });
+
+  it("formats kobo amounts as Naira strings", () => {
+    expect(formatNairaFromKobo(250_000)).toBe("₦2,500.00");
+    expect(formatNairaFromKobo(50)).toBe("₦0.50");
   });
 });

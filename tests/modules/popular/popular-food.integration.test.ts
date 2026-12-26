@@ -250,6 +250,30 @@ describe("popular food cache and ranking", () => {
     expect(client.del).toHaveBeenCalledWith("popular-food:vendor-1:v1");
   });
 
+  it("reconnects after a Redis disconnect instead of stalling on a stale connect promise", async () => {
+    const client = {
+      isReady: false,
+      connect: vi.fn(async () => {
+        client.isReady = true;
+      }),
+      get: vi.fn().mockResolvedValue(null),
+      set: vi.fn().mockResolvedValue("OK"),
+      del: vi.fn().mockResolvedValue(1),
+    };
+    const cache = createRedisPopularFoodCache({
+      redisUrl: "redis://localhost:6379/1",
+      client,
+    });
+
+    await cache.get("vendor-1");
+    expect(client.connect).toHaveBeenCalledTimes(1);
+
+    // Simulate disconnect
+    client.isReady = false;
+    await cache.get("vendor-1");
+    expect(client.connect).toHaveBeenCalledTimes(2);
+  });
+
   it("validates the public popular-items route and returns the service result", async () => {
     const service = {
       listPopularItems: vi.fn().mockResolvedValue({

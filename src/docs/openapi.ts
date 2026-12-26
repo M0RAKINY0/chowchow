@@ -3,15 +3,29 @@ const jsonBody = (schema: Record<string, unknown>) => ({
   required: true,
   content: { "application/json": { schema } },
 });
+const objectSchema = (properties: Record<string, unknown>) => ({
+  type: "object",
+  required: Object.keys(properties),
+  properties,
+});
+const arraySchema = (items: Record<string, unknown>) => ({
+  type: "array",
+  items,
+});
 const dataResponse = (
-  schema: Record<string, unknown>,
+  dataSchema: Record<string, unknown>,
   description = "Success",
 ) => ({
   description,
   content: {
     "application/json": {
-      schema: { $ref: "#/components/schemas/DataResponse" },
-      examples: { response: { value: { data: schema } } },
+      schema: {
+        type: "object",
+        required: ["data"],
+        properties: {
+          data: dataSchema,
+        },
+      },
     },
   },
 });
@@ -101,7 +115,9 @@ export const openApiDocument = {
         summary: "Get the current user",
         security: bearerAuth,
         responses: {
-          "200": dataResponse({ user: { $ref: "#/components/schemas/User" } }),
+          "200": dataResponse(
+            objectSchema({ user: { $ref: "#/components/schemas/User" } }),
+          ),
           "401": { $ref: "#/components/responses/UnauthorizedError" },
         },
       },
@@ -116,10 +132,12 @@ export const openApiDocument = {
           { $ref: "#/components/parameters/Offset" },
         ],
         responses: {
-          "200": dataResponse({
-            items: [{ $ref: "#/components/schemas/Vendor" }],
-            pagination: { $ref: "#/components/schemas/Pagination" },
-          }),
+          "200": dataResponse(
+            objectSchema({
+              items: arraySchema({ $ref: "#/components/schemas/Vendor" }),
+              pagination: { $ref: "#/components/schemas/Pagination" },
+            }),
+          ),
         },
       },
       post: {
@@ -131,9 +149,11 @@ export const openApiDocument = {
           $ref: "#/components/schemas/CreateVendorInput",
         }),
         responses: {
-          "201": dataResponse({
-            vendor: { $ref: "#/components/schemas/Vendor" },
-          }),
+          "201": dataResponse(
+            objectSchema({
+              vendor: { $ref: "#/components/schemas/Vendor" },
+            }),
+          ),
           "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
@@ -144,9 +164,11 @@ export const openApiDocument = {
         tags: ["Vendors"],
         summary: "Get an active vendor",
         responses: {
-          "200": dataResponse({
-            vendor: { $ref: "#/components/schemas/Vendor" },
-          }),
+          "200": dataResponse(
+            objectSchema({
+              vendor: { $ref: "#/components/schemas/Vendor" },
+            }),
+          ),
           "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
@@ -159,9 +181,11 @@ export const openApiDocument = {
           $ref: "#/components/schemas/UpdateVendorInput",
         }),
         responses: {
-          "200": dataResponse({
-            vendor: { $ref: "#/components/schemas/Vendor" },
-          }),
+          "200": dataResponse(
+            objectSchema({
+              vendor: { $ref: "#/components/schemas/Vendor" },
+            }),
+          ),
           "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
@@ -172,10 +196,17 @@ export const openApiDocument = {
         summary: "Browse an active vendor menu",
         parameters: [{ $ref: "#/components/parameters/VendorId" }],
         responses: {
-          "200": dataResponse({
-            vendor: { $ref: "#/components/schemas/Vendor" },
-            categories: [{ $ref: "#/components/schemas/MenuCategory" }],
-          }),
+          "200": dataResponse(
+            objectSchema({
+              vendor: { $ref: "#/components/schemas/Vendor" },
+              categories: arraySchema({
+                $ref: "#/components/schemas/MenuCategory",
+              }),
+              uncategorizedItems: arraySchema({
+                $ref: "#/components/schemas/MenuItem",
+              }),
+            }),
+          ),
         },
       },
     },
@@ -190,10 +221,14 @@ export const openApiDocument = {
           { $ref: "#/components/parameters/PopularLimit" },
         ],
         responses: {
-          "200": dataResponse({
-            source: { type: "string", enum: ["cache", "database"] },
-            items: [{ $ref: "#/components/schemas/PopularFoodItem" }],
-          }),
+          "200": dataResponse(
+            objectSchema({
+              source: { type: "string", enum: ["cache", "database"] },
+              items: arraySchema({
+                $ref: "#/components/schemas/PopularFoodItem",
+              }),
+            }),
+          ),
           "404": { $ref: "#/components/responses/NotFoundError" },
         },
       },
@@ -209,9 +244,11 @@ export const openApiDocument = {
           $ref: "#/components/schemas/CreateCategoryInput",
         }),
         responses: {
-          "201": dataResponse({
-            category: { $ref: "#/components/schemas/MenuCategory" },
-          }),
+          "201": dataResponse(
+            objectSchema({
+              category: { $ref: "#/components/schemas/MenuCategory" },
+            }),
+          ),
           "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
@@ -230,9 +267,11 @@ export const openApiDocument = {
           $ref: "#/components/schemas/UpdateCategoryInput",
         }),
         responses: {
-          "200": dataResponse({
-            category: { $ref: "#/components/schemas/MenuCategory" },
-          }),
+          "200": dataResponse(
+            objectSchema({
+              category: { $ref: "#/components/schemas/MenuCategory" },
+            }),
+          ),
           "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
@@ -248,9 +287,11 @@ export const openApiDocument = {
           $ref: "#/components/schemas/CreateMenuItemInput",
         }),
         responses: {
-          "201": dataResponse({
-            menuItem: { $ref: "#/components/schemas/MenuItem" },
-          }),
+          "201": dataResponse(
+            objectSchema({
+              menuItem: { $ref: "#/components/schemas/MenuItem" },
+            }),
+          ),
           "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
@@ -270,9 +311,11 @@ export const openApiDocument = {
           $ref: "#/components/schemas/UpdateMenuItemInput",
         }),
         responses: {
-          "200": dataResponse({
-            menuItem: { $ref: "#/components/schemas/MenuItem" },
-          }),
+          "200": dataResponse(
+            objectSchema({
+              menuItem: { $ref: "#/components/schemas/MenuItem" },
+            }),
+          ),
           "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
@@ -284,7 +327,9 @@ export const openApiDocument = {
         security: bearerAuth,
         parameters: [{ $ref: "#/components/parameters/VendorId" }],
         responses: {
-          "200": dataResponse({ cart: { $ref: "#/components/schemas/Cart" } }),
+          "200": dataResponse(
+            objectSchema({ cart: { $ref: "#/components/schemas/Cart" } }),
+          ),
           "401": { $ref: "#/components/responses/UnauthorizedError" },
         },
       },
@@ -299,7 +344,9 @@ export const openApiDocument = {
           $ref: "#/components/schemas/AddCartItemInput",
         }),
         responses: {
-          "201": dataResponse({ cart: { $ref: "#/components/schemas/Cart" } }),
+          "201": dataResponse(
+            objectSchema({ cart: { $ref: "#/components/schemas/Cart" } }),
+          ),
           "409": { $ref: "#/components/responses/ConflictError" },
         },
       },
@@ -317,7 +364,9 @@ export const openApiDocument = {
           $ref: "#/components/schemas/UpdateCartItemInput",
         }),
         responses: {
-          "200": dataResponse({ cart: { $ref: "#/components/schemas/Cart" } }),
+          "200": dataResponse(
+            objectSchema({ cart: { $ref: "#/components/schemas/Cart" } }),
+          ),
         },
       },
       delete: {
@@ -361,10 +410,12 @@ export const openApiDocument = {
           { $ref: "#/components/parameters/Offset" },
         ],
         responses: {
-          "200": dataResponse({
-            items: [{ $ref: "#/components/schemas/Order" }],
-            pagination: { $ref: "#/components/schemas/Pagination" },
-          }),
+          "200": dataResponse(
+            objectSchema({
+              items: arraySchema({ $ref: "#/components/schemas/Order" }),
+              pagination: { $ref: "#/components/schemas/Pagination" },
+            }),
+          ),
         },
       },
     },
@@ -375,9 +426,11 @@ export const openApiDocument = {
         security: bearerAuth,
         parameters: [{ $ref: "#/components/parameters/OrderId" }],
         responses: {
-          "200": dataResponse({
-            order: { $ref: "#/components/schemas/Order" },
-          }),
+          "200": dataResponse(
+            objectSchema({
+              order: { $ref: "#/components/schemas/Order" },
+            }),
+          ),
           "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },
@@ -394,9 +447,11 @@ export const openApiDocument = {
           $ref: "#/components/schemas/UpdateOrderStatusInput",
         }),
         responses: {
-          "200": dataResponse({
-            order: { $ref: "#/components/schemas/Order" },
-          }),
+          "200": dataResponse(
+            objectSchema({
+              order: { $ref: "#/components/schemas/Order" },
+            }),
+          ),
           "409": { $ref: "#/components/responses/ConflictError" },
         },
       },
@@ -411,9 +466,11 @@ export const openApiDocument = {
           $ref: "#/components/schemas/CancelOrderInput",
         }),
         responses: {
-          "200": dataResponse({
-            order: { $ref: "#/components/schemas/Order" },
-          }),
+          "200": dataResponse(
+            objectSchema({
+              order: { $ref: "#/components/schemas/Order" },
+            }),
+          ),
           "409": { $ref: "#/components/responses/ConflictError" },
         },
       },
@@ -431,10 +488,12 @@ export const openApiDocument = {
           { $ref: "#/components/parameters/Offset" },
         ],
         responses: {
-          "200": dataResponse({
-            items: [{ $ref: "#/components/schemas/Order" }],
-            pagination: { $ref: "#/components/schemas/Pagination" },
-          }),
+          "200": dataResponse(
+            objectSchema({
+              items: arraySchema({ $ref: "#/components/schemas/Order" }),
+              pagination: { $ref: "#/components/schemas/Pagination" },
+            }),
+          ),
           "403": { $ref: "#/components/responses/ForbiddenError" },
         },
       },

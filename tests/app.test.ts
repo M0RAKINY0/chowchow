@@ -1,13 +1,11 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
+import { prisma } from "../src/db.js";
 
-process.env.NODE_ENV = "test";
-process.env.DATABASE_URL =
-  "postgresql://postgres:password@localhost:5432/chowchow_test";
-process.env.REDIS_URL = "redis://localhost:6379/1";
-process.env.JWT_ACCESS_SECRET = "a".repeat(32);
-process.env.JWT_REFRESH_SECRET = "b".repeat(32);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("API foundation", () => {
   it("returns a healthy liveness response", async () => {
@@ -15,6 +13,37 @@ describe("API foundation", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: "ok" });
+  });
+
+  it("reports healthy and degraded readiness based on dependencies", async () => {
+    vi.spyOn(prisma, "$queryRaw").mockResolvedValueOnce([{ "?column?": 1 }]);
+    const okResponse = await request(createApp()).get("/health/ready");
+    expect(okResponse.status).toBe(200);
+    expect(okResponse.body).toEqual({
+      status: "ok",
+      checks: { database: "ok", redis: "ok" },
+    });
+
+    vi.spyOn(prisma, "$queryRaw").mockRejectedValueOnce(new Error("db down"));
+    const degradedResponse = await request(createApp()).get("/health/ready");
+    expect(degradedResponse.status).toBe(503);
+    expect(degradedResponse.body).toEqual({
+      status: "degraded",
+      checks: { database: "error", redis: "ok" },
+    });
+  });
+
+  it("sanitizes oversized or invalid x-request-id headers", async () => {
+    const oversized = "a".repeat(200);
+    const response = await request(createApp())
+      .get("/health/live")
+      .set("x-request-id", oversized);
+
+    expect(response.status).toBe(200);
+    expect(response.headers["x-request-id"]).not.toBe(oversized);
+    expect(response.headers["x-request-id"]).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
   });
 
   it("returns the standard error envelope for unknown routes", async () => {

@@ -12,7 +12,10 @@ export type AuditEvent = {
   userAgent: string | undefined;
 };
 
-export async function writeAuditEvent(database: AuditDatabase, event: AuditEvent): Promise<void> {
+export async function writeAuditEvent(
+  database: AuditDatabase,
+  event: AuditEvent,
+): Promise<void> {
   await database.auditLog.create({
     data: {
       actorUserId: event.actorUserId,

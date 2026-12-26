@@ -15,7 +15,12 @@ async function main(): Promise<void> {
   for (const user of seedData.users) {
     const record = await prisma.user.upsert({
       where: { email: user.email },
-      update: { fullName: user.fullName, role: user.role as Prisma.UserRole, passwordHash, isActive: true },
+      update: {
+        fullName: user.fullName,
+        role: user.role as Prisma.UserRole,
+        passwordHash,
+        isActive: true,
+      },
       create: {
         email: user.email,
         fullName: user.fullName,
@@ -47,13 +52,19 @@ async function main(): Promise<void> {
     const user = users.get(membership.userEmail);
     const vendor = vendors.get(membership.vendorSlug);
     if (!user || !vendor) {
-      throw new Error(`Missing seed relationship for ${membership.userEmail}/${membership.vendorSlug}`);
+      throw new Error(
+        `Missing seed relationship for ${membership.userEmail}/${membership.vendorSlug}`,
+      );
     }
 
     await prisma.vendorMembership.upsert({
       where: { userId_vendorId: { userId: user.id, vendorId: vendor.id } },
       update: { role: membership.role as Prisma.VendorMembershipRole },
-      create: { userId: user.id, vendorId: vendor.id, role: membership.role as Prisma.VendorMembershipRole },
+      create: {
+        userId: user.id,
+        vendorId: vendor.id,
+        role: membership.role as Prisma.VendorMembershipRole,
+      },
     });
   }
 

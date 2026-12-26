@@ -150,7 +150,10 @@ export function createOrderService(input: {
       where.customerId = query.customerId;
     }
 
-    if (query.vendorId && actor.role === "CUSTOMER") {
+    if (
+      query.vendorId &&
+      (actor.role === "CUSTOMER" || actor.role === "ADMIN")
+    ) {
       where.vendorId = query.vendorId;
     }
     if (query.status) {
@@ -208,8 +211,6 @@ export function createOrderService(input: {
           "An order cannot be cancelled after preparation starts",
         );
       }
-    } else if (actor.role === "VENDOR") {
-      await assertAccess(order, actor);
     }
 
     if (order.status === status) {
@@ -275,6 +276,7 @@ export function createOrderService(input: {
             payload: {
               orderId: order.id,
               orderNumber: order.orderNumber,
+              vendorName: order.vendor.name,
               fromStatus: order.status,
               toStatus: statusInput.status,
               note: statusInput.note ?? null,

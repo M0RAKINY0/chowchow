@@ -16,7 +16,10 @@ function secretBytes(secret: string): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
-export async function createAccessToken(input: { userId: string; role: UserRole }, secret: string): Promise<string> {
+export async function createAccessToken(
+  input: { userId: string; role: UserRole },
+  secret: string,
+): Promise<string> {
   return new SignJWT({ role: input.role, type: "access" })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(input.userId)
@@ -25,8 +28,13 @@ export async function createAccessToken(input: { userId: string; role: UserRole 
     .sign(secretBytes(secret));
 }
 
-export async function verifyAccessToken(token: string, secret: string): Promise<AccessTokenClaims> {
-  const { payload } = await jwtVerify(token, secretBytes(secret), { algorithms: ["HS256"] });
+export async function verifyAccessToken(
+  token: string,
+  secret: string,
+): Promise<AccessTokenClaims> {
+  const { payload } = await jwtVerify(token, secretBytes(secret), {
+    algorithms: ["HS256"],
+  });
   const role = payload.role;
   if (
     typeof payload.sub !== "string" ||

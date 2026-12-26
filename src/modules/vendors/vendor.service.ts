@@ -37,31 +37,10 @@ type PublicVendor = Pick<
   | "updatedAt"
 >;
 
-type PublicMenuItem = Pick<
-  MenuItem,
-  | "id"
-  | "name"
-  | "description"
-  | "priceKobo"
-  | "imageUrl"
-  | "isAvailable"
-  | "categoryId"
-  | "createdAt"
-  | "updatedAt"
->;
-
-function toPublicVendor(vendor: PublicVendor): PublicVendor {
-  return vendor;
-}
-
-function toPublicMenuItem(item: PublicMenuItem): PublicMenuItem {
-  return item;
-}
-
 function notFound(entity: string): AppError {
   return new AppError(
     404,
-    `${entity.toUpperCase()}_NOT_FOUND`,
+    `${entity.toUpperCase().replace(/\s+/g, "_")}_NOT_FOUND`,
     `${entity} was not found`,
   );
 }
@@ -118,7 +97,7 @@ export function createVendorService(input: {
     ]);
 
     return {
-      items: items.map(toPublicVendor),
+      items,
       pagination: {
         limit: query.limit,
         offset: query.offset,
@@ -144,36 +123,45 @@ export function createVendorService(input: {
     if (!vendor) {
       throw notFound("Vendor");
     }
-    return toPublicVendor(vendor);
+    return vendor;
   }
 
   async function getPublicMenu(vendorId: string) {
     const vendor = await getPublicVendor(vendorId);
-    const categories = await input.prisma.menuCategory.findMany({
-      where: { vendorId, isActive: true },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        sortOrder: true,
-        isActive: true,
-        menuItems: {
-          where: { isAvailable: true },
-          orderBy: [{ name: "asc" }, { id: "asc" }],
-          select: {
-            id: true,
-            name: true,
-            description: true,
-            priceKobo: true,
-            imageUrl: true,
-            isAvailable: true,
-            categoryId: true,
-            createdAt: true,
-            updatedAt: true,
+    const menuItemSelect = {
+      id: true,
+      name: true,
+      description: true,
+      priceKobo: true,
+      imageUrl: true,
+      isAvailable: true,
+      categoryId: true,
+      createdAt: true,
+      updatedAt: true,
+    } as const;
+
+    const [categories, uncategorizedItems] = await input.prisma.$transaction([
+      input.prisma.menuCategory.findMany({
+        where: { vendorId, isActive: true },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          sortOrder: true,
+          isActive: true,
+          menuItems: {
+            where: { isAvailable: true },
+            orderBy: [{ name: "asc" }, { id: "asc" }],
+            select: menuItemSelect,
           },
         },
-      },
-    });
+      }),
+      input.prisma.menuItem.findMany({
+        where: { vendorId, isAvailable: true, categoryId: null },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        select: menuItemSelect,
+      }),
+    ]);
 
     return {
       vendor,
@@ -182,8 +170,9 @@ export function createVendorService(input: {
         name: category.name,
         sortOrder: category.sortOrder,
         isActive: category.isActive,
-        items: category.menuItems.map(toPublicMenuItem),
+        items: category.menuItems,
       })),
+      uncategorizedItems,
     };
   }
 
@@ -239,17 +228,20 @@ export function createVendorService(input: {
       data.deliveryFeeKobo = vendorInput.deliveryFeeKobo;
     if (vendorInput.isActive !== undefined)
       data.isActive = vendorInput.isActive;
-    const vendor = await input.prisma.vendor.update({
-      where: { id: vendorId },
-      data,
-    });
-    await writeAuditEvent(input.prisma, {
-      actorUserId,
-      action: "VENDOR_UPDATED",
-      entityType: "Vendor",
-      entityId: vendor.id,
-      metadata: { fields: Object.keys(vendorInput) },
-      ...metadata,
+    const vendor = await input.prisma.$transaction(async (transaction) => {
+      const updated = await transaction.vendor.update({
+        where: { id: vendorId },
+        data,
+      });
+      await writeAuditEvent(transaction, {
+        actorUserId,
+        action: "VENDOR_UPDATED",
+        entityType: "Vendor",
+        entityId: updated.id,
+        metadata: { fields: Object.keys(vendorInput) },
+        ...metadata,
+      });
+      return updated;
     });
     await invalidatePopularFoodCache(input.popularFoodCache, vendor.id);
     return vendor;
@@ -306,18 +298,23 @@ export function createVendorService(input: {
         data.sortOrder = categoryInput.sortOrder;
       if (categoryInput.isActive !== undefined)
         data.isActive = categoryInput.isActive;
-      const updatedCategory = await input.prisma.menuCategory.update({
-        where: { id: category.id },
-        data,
-      });
-      await writeAuditEvent(input.prisma, {
-        actorUserId,
-        action: "MENU_CATEGORY_UPDATED",
-        entityType: "MenuCategory",
-        entityId: updatedCategory.id,
-        metadata: { vendorId, fields: Object.keys(categoryInput) },
-        ...metadata,
-      });
+      const updatedCategory = await input.prisma.$transaction(
+        async (transaction) => {
+          const updated = await transaction.menuCategory.update({
+            where: { id: category.id },
+            data,
+          });
+          await writeAuditEvent(transaction, {
+            actorUserId,
+            action: "MENU_CATEGORY_UPDATED",
+            entityType: "MenuCategory",
+            entityId: updated.id,
+            metadata: { vendorId, fields: Object.keys(categoryInput) },
+            ...metadata,
+          });
+          return updated;
+        },
+      );
       return updatedCategory;
     } catch (error) {
       rethrowConflict(
@@ -419,18 +416,23 @@ export function createVendorService(input: {
         data.imageUrl = menuItemInput.imageUrl;
       if (menuItemInput.isAvailable !== undefined)
         data.isAvailable = menuItemInput.isAvailable;
-      const updatedMenuItem = await input.prisma.menuItem.update({
-        where: { id: menuItem.id },
-        data,
-      });
-      await writeAuditEvent(input.prisma, {
-        actorUserId,
-        action: "MENU_ITEM_UPDATED",
-        entityType: "MenuItem",
-        entityId: updatedMenuItem.id,
-        metadata: { vendorId, fields: Object.keys(menuItemInput) },
-        ...metadata,
-      });
+      const updatedMenuItem = await input.prisma.$transaction(
+        async (transaction) => {
+          const updated = await transaction.menuItem.update({
+            where: { id: menuItem.id },
+            data,
+          });
+          await writeAuditEvent(transaction, {
+            actorUserId,
+            action: "MENU_ITEM_UPDATED",
+            entityType: "MenuItem",
+            entityId: updated.id,
+            metadata: { vendorId, fields: Object.keys(menuItemInput) },
+            ...metadata,
+          });
+          return updated;
+        },
+      );
       await invalidatePopularFoodCache(input.popularFoodCache, vendorId);
       return updatedMenuItem;
     } catch (error) {

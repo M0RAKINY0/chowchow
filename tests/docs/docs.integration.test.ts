@@ -20,6 +20,17 @@ describe("API documentation", () => {
     expect(response.body.paths).toHaveProperty(
       "/api/v1/vendors/{vendorId}/popular-items",
     );
+    expect(
+      response.body.paths["/api/v1/auth/login"].post.responses["200"].content[
+        "application/json"
+      ].schema,
+    ).toEqual({
+      type: "object",
+      required: ["data"],
+      properties: {
+        data: { $ref: "#/components/schemas/AuthResponse" },
+      },
+    });
   });
 
   it("serves the interactive Swagger UI", async () => {

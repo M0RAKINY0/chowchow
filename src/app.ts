@@ -5,7 +5,7 @@ import { pinoHttp } from "pino-http";
 import swaggerUi from "swagger-ui-express";
 import { loadConfig, type AppConfig } from "./config.js";
 import { prisma } from "./db.js";
-import { AppError } from "./errors.js";
+import { createAuthenticate } from "./middleware/auth.js";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { logger } from "./logger.js";
@@ -34,6 +34,9 @@ export function createApp(config: AppConfig = loadConfig()): Express {
 
   const app = express();
   app.disable("x-powered-by");
+  if (config.nodeEnv === "production") {
+    app.set("trust proxy", 1);
+  }
   app.use(requestIdMiddleware);
   app.use(pinoHttp({ logger }));
   app.use(helmet());
@@ -49,6 +52,7 @@ export function createApp(config: AppConfig = loadConfig()): Express {
   });
   app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
 
+  const authenticate = createAuthenticate(config.jwtAccessSecret);
   const popularFoodCache = createPopularFoodCache(config);
   const popularFoodService = createPopularFoodService({
     prisma,
@@ -57,33 +61,58 @@ export function createApp(config: AppConfig = loadConfig()): Express {
   app.use("/api/v1/vendors", createPopularFoodRouter(popularFoodService));
   app.use(
     "/api/v1/auth",
-    createAuthRouter(createAuthService({ prisma, config })),
+    createAuthRouter(createAuthService({ prisma, config }), authenticate),
   );
   app.use(
     "/api/v1/vendors",
-    createVendorRouter(createVendorService({ prisma, popularFoodCache })),
+    createVendorRouter(
+      createVendorService({ prisma, popularFoodCache }),
+      authenticate,
+    ),
   );
   const cartService = createCartService({ prisma, popularFoodCache });
-  app.use("/api/v1/carts", createCartRouter(cartService));
-  app.use("/api/v1/checkout", createCheckoutRouter(cartService));
+  app.use("/api/v1/carts", createCartRouter(cartService, authenticate));
+  app.use("/api/v1/checkout", createCheckoutRouter(cartService, authenticate));
   const orderService = createOrderService({ prisma, popularFoodCache });
-  app.use("/api/v1/orders", createOrderRouter(orderService));
-  app.use("/api/v1/vendors", createVendorOrderRouter(orderService));
+  app.use("/api/v1/orders", createOrderRouter(orderService, authenticate));
+  app.use(
+    "/api/v1/vendors",
+    createVendorOrderRouter(orderService, authenticate),
+  );
 
   app.get("/health/live", (_request, response) => {
     response.status(200).json({ status: "ok" });
   });
 
-  app.get("/health/ready", (_request, response) => {
-    response.status(200).json({ status: "ok" });
+  app.get("/health/ready", async (_request, response) => {
+    let databaseOk = false;
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      databaseOk = true;
+    } catch (error) {
+      logger.warn({ err: error }, "Readiness check failed for database");
+    }
+
+    const redisOk = popularFoodCache.ping
+      ? await popularFoodCache.ping()
+      : true;
+    const healthy = databaseOk && redisOk;
+
+    response.status(healthy ? 200 : 503).json({
+      status: healthy ? "ok" : "degraded",
+      checks: {
+        database: databaseOk ? "ok" : "error",
+        redis: redisOk ? "ok" : "error",
+      },
+    });
   });
+
+  app.locals.close = async () => {
+    await popularFoodCache.close?.();
+  };
 
   app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
-}
-
-export function createNotFoundError(): AppError {
-  return new AppError(404, "NOT_FOUND", "Route not found");
 }
