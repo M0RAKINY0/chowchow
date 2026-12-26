@@ -255,6 +255,7 @@ describe("order lifecycle API", () => {
 
   it("allows an admin to inspect and operate across vendors", async () => {
     const fixture = await createOrderFixture();
+    const otherFixture = await createOrderFixture();
     const admin = await createUser({
       email: "admin@example.com",
       fullName: "Admin",
@@ -266,7 +267,17 @@ describe("order lifecycle API", () => {
       .get("/api/v1/orders")
       .set("Authorization", `Bearer ${adminToken}`);
     expect(allOrdersResponse.status).toBe(200);
-    expect(allOrdersResponse.body.data.items[0].id).toBe(fixture.order.id);
+    expect(allOrdersResponse.body.data.items).toHaveLength(2);
+
+    const vendorFilteredResponse = await request(app)
+      .get(`/api/v1/vendors/${fixture.vendor.id}/orders`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(vendorFilteredResponse.status).toBe(200);
+    expect(vendorFilteredResponse.body.data.items).toHaveLength(1);
+    expect(vendorFilteredResponse.body.data.items[0].id).toBe(fixture.order.id);
+    expect(vendorFilteredResponse.body.data.items[0].vendorId).not.toBe(
+      otherFixture.vendor.id,
+    );
 
     const statusResponse = await request(app)
       .patch(`/api/v1/orders/${fixture.order.id}/status`)
@@ -274,5 +285,13 @@ describe("order lifecycle API", () => {
       .send({ status: "CANCELLED", note: "Admin cancellation" });
     expect(statusResponse.status).toBe(200);
     expect(statusResponse.body.data.order.status).toBe("CANCELLED");
+
+    const outbox = await prisma.notificationOutbox.findUniqueOrThrow({
+      where: { dedupeKey: `order-status:${fixture.order.id}:CANCELLED` },
+    });
+    expect(outbox.payload).toMatchObject({
+      vendorName: fixture.vendor.name,
+      toStatus: "CANCELLED",
+    });
   });
 });
